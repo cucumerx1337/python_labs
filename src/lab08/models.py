@@ -1,0 +1,152 @@
+from datetime import date
+from pathlib import Path
+import sys
+
+# Добавляем путь к корню репозитория
+ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+STUDENT_FIELDS = ("fio", "birthdate", "group", "gpa")
+
+
+def make_student(fio: str, birthdate: str, group: str, gpa: int | float | str) -> dict:
+    """Конструктор записи студента. Проверяет корректность полей и возвращает словарь."""
+    if not isinstance(fio, str) or not fio.strip():
+        raise ValueError("fio должно быть непустой строкой")
+
+    if not isinstance(group, str) or not group.strip():
+        raise ValueError("group должно быть непустой строкой")
+
+    if not isinstance(birthdate, str):
+        raise ValueError("birthdate должно быть строкой формата YYYY-MM-DD")
+
+    try:
+        b_date = date.fromisoformat(birthdate)
+    except (ValueError, TypeError) as err:
+        raise ValueError(f"Некорректная дата рождения '{birthdate}': {err}")
+
+    if b_date > date.today():
+        raise ValueError(f"Дата рождения {birthdate} не может быть в будущем")
+
+    if isinstance(gpa, bool):
+        raise TypeError("gpa не может иметь логический тип (bool)")
+
+    try:
+        gpa_float = float(gpa)
+    except (ValueError, TypeError):
+        raise ValueError(f"gpa должно быть числом, получено '{gpa}'")
+
+    if not (0.0 <= gpa_float <= 5.0):
+        raise ValueError(f"gpa должно быть в диапазоне от 0 до 5, получено {gpa_float}")
+
+    rec = {
+        "fio": fio.strip(),
+        "birthdate": birthdate.strip(),
+        "group": group.strip(),
+        "gpa": gpa_float,
+    }
+    return rec
+
+
+def validate_student(rec: dict) -> None:
+    """Проверяет валидность существующей записи студента.
+
+    Выбрасывает ValueError или TypeError при обнаружении некорректных данных.
+    """
+    if not isinstance(rec, dict):
+        raise TypeError("Запись студента должна быть словарем")
+
+    expected_keys = set(STUDENT_FIELDS)
+    actual_keys = set(rec.keys())
+
+    missing = expected_keys - actual_keys
+    if missing:
+        raise ValueError(f"В записи отсутствуют обязательные поля: {', '.join(sorted(missing))}")
+
+    extra = actual_keys - expected_keys
+    if extra:
+        raise ValueError(f"В записи присутствуют лишние поля: {', '.join(sorted(extra))}")
+
+    # Повторная валидация типов и значений через make_student
+    make_student(
+        fio=rec["fio"],
+        birthdate=rec["birthdate"],
+        group=rec["group"],
+        gpa=rec["gpa"],
+    )
+
+
+def student_age(rec: dict, today: date | str | None = None) -> int:
+    """Вычисляет количество полных лет студента на указанную дату (по умолчанию date.today())."""
+    if today is None:
+        today_date = date.today()
+    elif isinstance(today, str):
+        today_date = date.fromisoformat(today)
+    elif isinstance(today, date):
+        today_date = today
+    else:
+        raise TypeError("today должен быть date, строкой YYYY-MM-DD или None")
+
+    b_date = date.fromisoformat(rec["birthdate"])
+    if today_date < b_date:
+        raise ValueError(f"Дата today ({today_date}) предшествует дате рождения ({b_date})")
+
+    has_birthday_passed = (today_date.month, today_date.day) >= (b_date.month, b_date.day)
+    return today_date.year - b_date.year - (0 if has_birthday_passed else 1)
+
+
+def format_student(rec: dict) -> str:
+    """Форматирует запись студента в строку вида: 'Иванов И.И. (БИВТ-26-6-2), 19 лет, GPA 4.30'."""
+    parts = rec["fio"].split()
+    if len(parts) >= 2:
+        initials = "".join(f"{p[0].upper()}." for p in parts[1:])
+        short_name = f"{parts[0].capitalize()} {initials}"
+    else:
+        short_name = parts[0].capitalize()
+
+    age = student_age(rec)
+    return f"{short_name} ({rec['group']}), {age} лет, GPA {rec['gpa']:.2f}"
+
+
+def student_to_dict(rec: dict) -> dict:
+    """Возвращает независимую копию записи студента для сериализации."""
+    validate_student(rec)
+    return {
+        "fio": str(rec["fio"]),
+        "birthdate": str(rec["birthdate"]),
+        "group": str(rec["group"]),
+        "gpa": float(rec["gpa"]),
+    }
+
+
+def student_from_dict(d: dict) -> dict:
+    """Десериализует словарь в валидную запись студента."""
+    if not isinstance(d, dict):
+        raise TypeError("Ожидается словарь с данными студента")
+
+    validate_student(d)
+
+    return make_student(
+        fio=str(d["fio"]),
+        birthdate=str(d["birthdate"]),
+        group=str(d["group"]),
+        gpa=d["gpa"],
+    )
+
+
+def update_student(rec: dict, **fields) -> dict:
+    """Возвращает новую запись с обновленными полями, не меняя исходную."""
+    validate_student(rec)
+
+    for key in fields:
+        if key not in STUDENT_FIELDS:
+            raise KeyError(f"Неизвестное поле для обновления: '{key}'")
+
+    new_data = {
+        "fio": fields.get("fio", rec["fio"]),
+        "birthdate": fields.get("birthdate", rec["birthdate"]),
+        "group": fields.get("group", rec["group"]),
+        "gpa": fields.get("gpa", rec["gpa"]),
+    }
+    return make_student(**new_data)
