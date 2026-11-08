@@ -1,0 +1,5 @@
+operation,n,list_time,opt_time,speedup
+queue_pop_front,10000,0.003632,0.000158,23.0x
+prepend,10000,0.004232,0.001177,3.6x
+queue_pop_front,100000,0.560189,0.001745,321.0x
+prepend,100000,0.596297,0.012534,47.6x
