@@ -1,3 +1,12 @@
+"""Предоставляет консольный интерфейс для CSV-хранилища.
+
+Вопрос: Как запустить программу и выбрать базу для демонстрации?
+Ответ: Из корня запускаю python -m src.lab09.cli_students --help.
+Глобальный флаг --db ставится перед подкомандой. Например,
+python -m src.lab09.cli_students --db demo.csv list --sort gpa.
+Без --db используется data/lab09/students.csv в репозитории.
+"""
+
 import argparse
 from pathlib import Path
 import sys
@@ -21,6 +30,14 @@ DEFAULT_DB_PATH = ROOT_DIR / "data" / "lab09" / "students.csv"
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Настраивает аргументы и подкоманды argparse.
+
+    Вопрос: Как argparse узнаёт, что парсить и куда положить результаты?
+    Ответ: add_subparsers(dest="command") кладёт имя подкоманды в args.command.
+    Флаги с required=True обязательны, type=float преобразует GPA, choices
+    ограничивает варианты сортировки, dest="sort_by" даёт имя args.sort_by.
+    Ошибку синтаксиса argparse выводит сам и завершает процесс с кодом 2.
+    """
     parser = argparse.ArgumentParser(description="CLI для управления базой данных студентов на CSV")
     parser.add_argument(
         "--db",
@@ -69,6 +86,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    """Разбирает команду, вызывает функции хранилища и печатает результат.
+
+    Вопрос: Как CLI отличает отсутствующий GPA от значения 0 при update?
+    Ответ: По умолчанию необязательные поля равны None. Проверяю is not None,
+    поэтому переданный 0.0 попадёт в fields_to_update. Если изменений нет,
+    вывожу сообщение и возвращаюсь. Без подкоманды печатается справка.
+
+    Вопрос: Как CLI сообщает об ошибках?
+    Ответ: Исключения от модели и хранилища в блоке try перехватываются,
+    сообщение пишется в stderr, процесс завершается с кодом 1. Например,
+    повторное добавление ФИО даёт такую ошибку. Отсутствие совпадений поиска
+    или обновления обрабатывается обычным сообщением.
+    """
     parser = build_parser()
     args = parser.parse_args()
 
