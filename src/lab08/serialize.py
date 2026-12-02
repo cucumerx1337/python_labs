@@ -1,5 +1,3 @@
-"""Читает и записывает коллекцию студентов."""
-
 import csv
 import json
 from pathlib import Path
@@ -14,18 +12,24 @@ from src.lab08.models import student_from_dict, student_to_dict
 
 
 def students_to_json(students: list[dict], path: str | Path) -> None:
-    """Записывает список студентов в JSON с отступами."""
+    """Сериализует список студентов в JSON-файл с форматированием."""
     target = Path(path)
     if not target.parent.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
 
     data = [student_to_dict(s) for s in students]
     with target.open("w", encoding="utf-8") as f:
+        # ensure_ascii=False записывает кириллицу обычными символами.
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
 def students_from_json(path: str | Path, policy: str = "strict") -> list[dict]:
-    """Читает JSON: strict останавливается на ошибке записи, skip пропускает её."""
+    """Десериализует список студентов из JSON-файла.
+
+    Поддерживает политики обработки битых записей:
+    - 'strict' (по умолчанию): падает с ValueError при первой же некорректной записи.
+    - 'skip': пропускает некорректные записи с выводом предупреждения в консоль.
+    """
     target = Path(path)
     if not target.exists():
         raise FileNotFoundError(f"Файл не найден: {target}")
@@ -44,6 +48,7 @@ def students_from_json(path: str | Path, policy: str = "strict") -> list[dict]:
             valid_students.append(student_from_dict(item))
         except (ValueError, TypeError) as err:
             if policy == "strict":
+                # from err сохраняет исходное исключение как причину.
                 raise ValueError(f"Ошибка в записи #{idx}: {err}") from err
             elif policy == "skip":
                 skipped_count += 1
@@ -58,7 +63,7 @@ def students_from_json(path: str | Path, policy: str = "strict") -> list[dict]:
 
 
 def students_from_csv(path: str | Path) -> list[dict]:
-    """Читает студентов из CSV и проверяет каждую запись."""
+    """Считывает список студентов из CSV-файла."""
     target = Path(path)
     if not target.exists():
         raise FileNotFoundError(f"Файл не найден: {target}")
@@ -70,6 +75,7 @@ def students_from_csv(path: str | Path) -> list[dict]:
             try:
                 students.append(student_from_dict(row))
             except (ValueError, TypeError) as err:
+                # idx начинается с 0, а первая запись идёт после заголовка.
                 raise ValueError(f"Ошибка в строке CSV #{idx + 2}: {err}") from err
 
     return students

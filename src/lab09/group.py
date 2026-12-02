@@ -1,5 +1,3 @@
-"""Реализует файловое хранилище студентов на основе CSV."""
-
 import csv
 from pathlib import Path
 import sys
@@ -15,19 +13,20 @@ HEADER = STUDENT_FIELDS
 
 
 def ensure_storage(path: str | Path) -> None:
-    """Создаёт хранилище с заголовком при первом обращении."""
+    """Создает CSV-файл с заголовком, если он ещё не существует."""
     target = Path(path)
     if not target.parent.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
 
     if not target.exists():
+        # С newline='' переводы строк обрабатывает модуль csv.
         with target.open("w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(HEADER)
 
 
 def load_students(path: str | Path) -> list[dict]:
-    """Загружает записи из CSV и проверяет их."""
+    """Считывает всех студентов из CSV-файла."""
     ensure_storage(path)
     target = Path(path)
 
@@ -37,6 +36,7 @@ def load_students(path: str | Path) -> list[dict]:
         if reader.fieldnames is None:
             raise ValueError("CSV-файл поврежден или пуст (отсутствуют заголовки)")
 
+        # Множества сравнивают состав колонок без учёта порядка.
         actual_fields = set(reader.fieldnames)
         expected_fields = set(STUDENT_FIELDS)
         if actual_fields != expected_fields:
@@ -54,7 +54,7 @@ def load_students(path: str | Path) -> list[dict]:
 
 
 def save_students(path: str | Path, students: list[dict]) -> None:
-    """Записывает переданный список в CSV целиком."""
+    """Перезаписывает CSV-файл списком студентов."""
     target = Path(path)
     if not target.parent.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -68,11 +68,12 @@ def save_students(path: str | Path, students: list[dict]) -> None:
 
 
 def add_student(path: str | Path, student: dict) -> None:
-    """Добавляет запись после проверки ФИО на дубликат."""
+    """Добавляет нового студента в хранилище после валидации."""
     validate_student(student)
     students = load_students(path)
 
     # Проверка на дубликаты ФИО
+    # strip убирает крайние пробелы, casefold помогает сравнивать без учёта регистра.
     fio_new = student["fio"].strip().casefold()
     for s in students:
         if s["fio"].strip().casefold() == fio_new:
@@ -83,7 +84,7 @@ def add_student(path: str | Path, student: dict) -> None:
 
 
 def list_students(path: str | Path, sort_by: str | None = None) -> list[dict]:
-    """Загружает список: fio — по ФИО, gpa — по убыванию балла."""
+    """Возвращает список студентов с опциональной сортировкой ('fio' или 'gpa')."""
     students = load_students(path)
     if sort_by is None:
         return students
@@ -92,25 +93,27 @@ def list_students(path: str | Path, sort_by: str | None = None) -> list[dict]:
         return sorted(students, key=lambda s: s["fio"].casefold())
     elif sort_by == "gpa":
         # Сортировка по убыванию среднего балла
+        # key берёт GPA из записи, reverse=True задаёт убывание.
         return sorted(students, key=lambda s: s["gpa"], reverse=True)
     else:
         raise ValueError(f"Недопустимый параметр сортировки '{sort_by}', допустимы: 'fio', 'gpa'")
 
 
 def find_students(path: str | Path, substr: str) -> list[dict]:
-    """Ищет подстроку в ФИО без учёта регистра."""
+    """Ищет студентов, у которых substr входит в ФИО без учёта регистра."""
     query = substr.strip().casefold()
     students = load_students(path)
     return [s for s in students if query in s["fio"].casefold()]
 
 
 def remove_student(path: str | Path, fio: str) -> int:
-    """Удаляет все записи с совпадающим полным ФИО."""
+    """Удаляет всех студентов с указанным ФИО и возвращает количество удаленных записей."""
     target_fio = fio.strip().casefold()
     students = load_students(path)
 
     initial_len = len(students)
     filtered_students = [s for s in students if s["fio"].strip().casefold() != target_fio]
+    # Разница длин показывает, сколько совпадений убрал фильтр.
     removed_count = initial_len - len(filtered_students)
 
     if removed_count > 0:
@@ -120,7 +123,10 @@ def remove_student(path: str | Path, fio: str) -> int:
 
 
 def update_student(path: str | Path, fio: str, **fields) -> bool:
-    """Обновляет первое совпадение по ФИО и возвращает True при успехе."""
+    """Обновляет поля первой найденной записи с указанным ФИО.
+
+    Возвращает True, если запись найдена и обновлена, иначе False.
+    """
     if not fields:
         return False
 
@@ -155,7 +161,7 @@ def update_student(path: str | Path, fio: str, **fields) -> bool:
 
 
 def stats(path: str | Path) -> dict:
-    """Считает число записей, статистику GPA, группы и топ-5."""
+    """Собирает аналитическую статистику по студентам группы."""
     students = load_students(path)
     if not students:
         return {
@@ -171,6 +177,7 @@ def stats(path: str | Path) -> dict:
     groups_count: dict[str, int] = {}
     for s in students:
         g = s["group"]
+        # Для группы, которая встретилась впервые, get возвращает 0.
         groups_count[g] = groups_count.get(g, 0) + 1
 
     top_5 = [

@@ -1,5 +1,3 @@
-"""Предоставляет консольный интерфейс для CSV-хранилища."""
-
 import argparse
 from pathlib import Path
 import sys
@@ -23,7 +21,6 @@ DEFAULT_DB_PATH = ROOT_DIR / "data" / "lab09" / "students.csv"
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Настраивает аргументы и подкоманды argparse."""
     parser = argparse.ArgumentParser(description="CLI для управления базой данных студентов на CSV")
     parser.add_argument(
         "--db",
@@ -31,6 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Путь к CSV-хранилищу студентов (по умолчанию: data/lab09/students.csv)",
     )
 
+    # dest задаёт имя атрибута: выбранная подкоманда попадёт в args.command.
     subparsers = parser.add_subparsers(dest="command", help="Подкоманды")
 
     # add
@@ -47,20 +45,20 @@ def build_parser() -> argparse.ArgumentParser:
         dest="sort_by",
         choices=["fio", "gpa"],
         default=None,
-        help="fio — по ФИО, gpa — от большего балла к меньшему",
+        help="Сортировка по ФИО ('fio') или баллу ('gpa')",
     )
 
     # find
     p_find = subparsers.add_parser("find", help="Поиск студентов по подстроке в ФИО")
-    p_find.add_argument("--q", required=True, help="Часть ФИО для поиска без учёта регистра")
+    p_find.add_argument("--q", required=True, help="Искомая подстрока")
 
     # remove
     p_remove = subparsers.add_parser("remove", help="Удалить студента по ФИО")
-    p_remove.add_argument("--fio", required=True, help="Полное ФИО для удаления всех совпадений")
+    p_remove.add_argument("--fio", required=True, help="ФИО студента для удаления")
 
     # update
     p_update = subparsers.add_parser("update", help="Обновить данные студента")
-    p_update.add_argument("--fio", required=True, help="Полное ФИО для поиска записи, которую нужно обновить")
+    p_update.add_argument("--fio", required=True, help="ФИО студента для изменения")
     p_update.add_argument("--birthdate", default=None, help="Новая дата рождения")
     p_update.add_argument("--group", default=None, help="Новая группа")
     p_update.add_argument("--gpa", type=float, default=None, help="Новый средний балл")
@@ -72,7 +70,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Разбирает команду, вызывает функции хранилища и печатает результат."""
     parser = build_parser()
     args = parser.parse_args()
 
@@ -120,6 +117,7 @@ def main() -> None:
                 fields_to_update["birthdate"] = args.birthdate
             if args.group is not None:
                 fields_to_update["group"] = args.group
+            # 0.0 — допустимый балл, поэтому отдельно проверяем на None.
             if args.gpa is not None:
                 fields_to_update["gpa"] = args.gpa
 

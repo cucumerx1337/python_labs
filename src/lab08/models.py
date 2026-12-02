@@ -1,5 +1,3 @@
-"""Хранит модель студента и функции для работы с ней."""
-
 from datetime import date
 from pathlib import Path
 import sys
@@ -13,7 +11,7 @@ STUDENT_FIELDS = ("fio", "birthdate", "group", "gpa")
 
 
 def make_student(fio: str, birthdate: str, group: str, gpa: int | float | str) -> dict:
-    """Проверяет поля и создаёт новый словарь студента."""
+    """Конструктор записи студента. Проверяет корректность полей и возвращает словарь."""
     if not isinstance(fio, str) or not fio.strip():
         raise ValueError("fio должно быть непустой строкой")
 
@@ -31,6 +29,7 @@ def make_student(fio: str, birthdate: str, group: str, gpa: int | float | str) -
     if b_date > date.today():
         raise ValueError(f"Дата рождения {birthdate} не может быть в будущем")
 
+    # bool наследуется от int: float(True) дал бы 1.0.
     if isinstance(gpa, bool):
         raise TypeError("gpa не может иметь логический тип (bool)")
 
@@ -52,13 +51,17 @@ def make_student(fio: str, birthdate: str, group: str, gpa: int | float | str) -
 
 
 def validate_student(rec: dict) -> None:
-    """Проверяет тип словаря, его ключи и значения."""
+    """Проверяет валидность существующей записи студента.
+
+    Выбрасывает ValueError или TypeError при обнаружении некорректных данных.
+    """
     if not isinstance(rec, dict):
         raise TypeError("Запись студента должна быть словарем")
 
     expected_keys = set(STUDENT_FIELDS)
     actual_keys = set(rec.keys())
 
+    # Разность множеств даёт ключи, которые есть только слева.
     missing = expected_keys - actual_keys
     if missing:
         raise ValueError(f"В записи отсутствуют обязательные поля: {', '.join(sorted(missing))}")
@@ -77,7 +80,7 @@ def validate_student(rec: dict) -> None:
 
 
 def student_age(rec: dict, today: date | str | None = None) -> int:
-    """Считает полные годы на дату today, по умолчанию на сегодня."""
+    """Вычисляет количество полных лет студента на указанную дату (по умолчанию date.today())."""
     if today is None:
         today_date = date.today()
     elif isinstance(today, str):
@@ -91,12 +94,13 @@ def student_age(rec: dict, today: date | str | None = None) -> int:
     if today_date < b_date:
         raise ValueError(f"Дата today ({today_date}) предшествует дате рождения ({b_date})")
 
+    # Кортежи сравниваются слева направо: сначала месяц, затем день.
     has_birthday_passed = (today_date.month, today_date.day) >= (b_date.month, b_date.day)
     return today_date.year - b_date.year - (0 if has_birthday_passed else 1)
 
 
 def format_student(rec: dict) -> str:
-    """Формирует строку с кратким ФИО, группой, возрастом и GPA."""
+    """Форматирует запись студента в строку вида: 'Иванов И.И. (БИВТ-26-6-2), 19 лет, GPA 4.30'."""
     parts = rec["fio"].split()
     if len(parts) >= 2:
         initials = "".join(f"{p[0].upper()}." for p in parts[1:])
@@ -109,7 +113,7 @@ def format_student(rec: dict) -> str:
 
 
 def student_to_dict(rec: dict) -> dict:
-    """Возвращает новый словарь для сериализации."""
+    """Возвращает независимую копию записи студента для сериализации."""
     validate_student(rec)
     return {
         "fio": str(rec["fio"]),
@@ -120,7 +124,7 @@ def student_to_dict(rec: dict) -> dict:
 
 
 def student_from_dict(d: dict) -> dict:
-    """Проверяет входной словарь и строит нормализованную запись."""
+    """Десериализует словарь в валидную запись студента."""
     if not isinstance(d, dict):
         raise TypeError("Ожидается словарь с данными студента")
 
@@ -135,7 +139,7 @@ def student_from_dict(d: dict) -> dict:
 
 
 def update_student(rec: dict, **fields) -> dict:
-    """Возвращает новую запись с изменениями из **fields."""
+    """Возвращает новую запись с обновленными полями, не меняя исходную."""
     validate_student(rec)
 
     for key in fields:
@@ -148,4 +152,5 @@ def update_student(rec: dict, **fields) -> dict:
         "group": fields.get("group", rec["group"]),
         "gpa": fields.get("gpa", rec["gpa"]),
     }
+    # ** распаковывает словарь в именованные аргументы конструктора.
     return make_student(**new_data)
