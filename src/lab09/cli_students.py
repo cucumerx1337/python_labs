@@ -1,11 +1,4 @@
-"""Предоставляет консольный интерфейс для CSV-хранилища.
-
-Вопрос: Как запустить программу и выбрать базу для демонстрации?
-Ответ: Из корня запускаю python -m src.lab09.cli_students --help.
-Глобальный флаг --db ставится перед подкомандой. Например,
-python -m src.lab09.cli_students --db demo.csv list --sort gpa.
-Без --db используется data/lab09/students.csv в репозитории.
-"""
+"""Предоставляет консольный интерфейс для CSV-хранилища."""
 
 import argparse
 from pathlib import Path
@@ -30,14 +23,7 @@ DEFAULT_DB_PATH = ROOT_DIR / "data" / "lab09" / "students.csv"
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Настраивает аргументы и подкоманды argparse.
-
-    Вопрос: Как argparse узнаёт, что парсить и куда положить результаты?
-    Ответ: add_subparsers(dest="command") кладёт имя подкоманды в args.command.
-    Флаги с required=True обязательны, type=float преобразует GPA, choices
-    ограничивает варианты сортировки, dest="sort_by" даёт имя args.sort_by.
-    Ошибку синтаксиса argparse выводит сам и завершает процесс с кодом 2.
-    """
+    """Настраивает аргументы и подкоманды argparse."""
     parser = argparse.ArgumentParser(description="CLI для управления базой данных студентов на CSV")
     parser.add_argument(
         "--db",
@@ -61,20 +47,20 @@ def build_parser() -> argparse.ArgumentParser:
         dest="sort_by",
         choices=["fio", "gpa"],
         default=None,
-        help="Сортировка по ФИО ('fio') или баллу ('gpa')",
+        help="fio — по ФИО, gpa — от большего балла к меньшему",
     )
 
     # find
     p_find = subparsers.add_parser("find", help="Поиск студентов по подстроке в ФИО")
-    p_find.add_argument("--q", required=True, help="Искомая подстрока")
+    p_find.add_argument("--q", required=True, help="Часть ФИО для поиска без учёта регистра")
 
     # remove
     p_remove = subparsers.add_parser("remove", help="Удалить студента по ФИО")
-    p_remove.add_argument("--fio", required=True, help="ФИО студента для удаления")
+    p_remove.add_argument("--fio", required=True, help="Полное ФИО для удаления всех совпадений")
 
     # update
     p_update = subparsers.add_parser("update", help="Обновить данные студента")
-    p_update.add_argument("--fio", required=True, help="ФИО студента для изменения")
+    p_update.add_argument("--fio", required=True, help="Полное ФИО для поиска записи, которую нужно обновить")
     p_update.add_argument("--birthdate", default=None, help="Новая дата рождения")
     p_update.add_argument("--group", default=None, help="Новая группа")
     p_update.add_argument("--gpa", type=float, default=None, help="Новый средний балл")
@@ -86,19 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Разбирает команду, вызывает функции хранилища и печатает результат.
-
-    Вопрос: Как CLI отличает отсутствующий GPA от значения 0 при update?
-    Ответ: По умолчанию необязательные поля равны None. Проверяю is not None,
-    поэтому переданный 0.0 попадёт в fields_to_update. Если изменений нет,
-    вывожу сообщение и возвращаюсь. Без подкоманды печатается справка.
-
-    Вопрос: Как CLI сообщает об ошибках?
-    Ответ: Исключения от модели и хранилища в блоке try перехватываются,
-    сообщение пишется в stderr, процесс завершается с кодом 1. Например,
-    повторное добавление ФИО даёт такую ошибку. Отсутствие совпадений поиска
-    или обновления обрабатывается обычным сообщением.
-    """
+    """Разбирает команду, вызывает функции хранилища и печатает результат."""
     parser = build_parser()
     args = parser.parse_args()
 
