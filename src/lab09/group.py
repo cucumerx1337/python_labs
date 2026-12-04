@@ -31,15 +31,15 @@ def load_students(path: str | Path) -> list[dict]:
     target = Path(path)
 
     students: list[dict] = []
-    with target.open("r", encoding="utf-8") as f:
+    with target.open("r", newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames is None:
             raise ValueError("CSV-файл поврежден или пуст (отсутствуют заголовки)")
 
         # Множества сравнивают состав колонок без учёта порядка.
-        actual_fields = set(reader.fieldnames)
+        actual_fields = reader.fieldnames
         expected_fields = set(STUDENT_FIELDS)
-        if actual_fields != expected_fields:
+        if set(actual_fields) != expected_fields or len(actual_fields) != len(STUDENT_FIELDS):
             raise ValueError(
                 f"Несоответствие колонок в CSV: ожидались {expected_fields}, получены {actual_fields}"
             )

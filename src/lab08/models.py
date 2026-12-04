@@ -10,7 +10,7 @@ if str(ROOT_DIR) not in sys.path:
 STUDENT_FIELDS = ("fio", "birthdate", "group", "gpa")
 
 
-def make_student(fio: str, birthdate: str, group: str, gpa: int | float | str) -> dict:
+def make_student(fio: str, birthdate: str, group: str, gpa: int | float) -> dict:
     """Конструктор записи студента. Проверяет корректность полей и возвращает словарь."""
     if not isinstance(fio, str) or not fio.strip():
         raise ValueError("fio должно быть непустой строкой")
@@ -26,37 +26,35 @@ def make_student(fio: str, birthdate: str, group: str, gpa: int | float | str) -
     except (ValueError, TypeError) as err:
         raise ValueError(f"Некорректная дата рождения '{birthdate}': {err}")
 
+    # fromisoformat принимает и компактные даты, поэтому сверяем запись с YYYY-MM-DD.
+    if birthdate != b_date.isoformat():
+        raise ValueError("birthdate должно быть строкой формата YYYY-MM-DD")
+
     if b_date > date.today():
         raise ValueError(f"Дата рождения {birthdate} не может быть в будущем")
 
     # bool наследуется от int: float(True) дал бы 1.0.
     if isinstance(gpa, bool):
-        raise TypeError("gpa не может иметь логический тип (bool)")
+        raise ValueError("gpa не может иметь логический тип (bool)")
 
-    try:
-        gpa_float = float(gpa)
-    except (ValueError, TypeError):
-        raise ValueError(f"gpa должно быть числом, получено '{gpa}'")
+    if not isinstance(gpa, (int, float)):
+        raise ValueError("gpa должно быть числом (int или float)")
 
-    if not (0.0 <= gpa_float <= 5.0):
-        raise ValueError(f"gpa должно быть в диапазоне от 0 до 5, получено {gpa_float}")
+    if not (0 <= gpa <= 5):
+        raise ValueError(f"gpa должно быть в диапазоне от 0 до 5, получено {gpa}")
 
     rec = {
         "fio": fio.strip(),
-        "birthdate": birthdate.strip(),
+        "birthdate": birthdate,
         "group": group.strip(),
-        "gpa": gpa_float,
+        "gpa": float(gpa),
     }
     return rec
 
 
-def validate_student(rec: dict) -> None:
-    """Проверяет валидность существующей записи студента.
-
-    Выбрасывает ValueError или TypeError при обнаружении некорректных данных.
-    """
+def _validate_fields(rec: dict) -> None:
     if not isinstance(rec, dict):
-        raise TypeError("Запись студента должна быть словарем")
+        raise ValueError("Запись студента должна быть словарем")
 
     expected_keys = set(STUDENT_FIELDS)
     actual_keys = set(rec.keys())
@@ -68,9 +66,15 @@ def validate_student(rec: dict) -> None:
 
     extra = actual_keys - expected_keys
     if extra:
-        raise ValueError(f"В записи присутствуют лишние поля: {', '.join(sorted(extra))}")
+        raise ValueError(f"В записи присутствуют лишние поля: {', '.join(sorted(map(str, extra)))}")
 
-    # Повторная валидация типов и значений через make_student
+
+def validate_student(rec: dict) -> None:
+    """Проверяет валидность существующей записи студента.
+
+    Выбрасывает ValueError при обнаружении некорректных данных.
+    """
+    _validate_fields(rec)
     make_student(
         fio=rec["fio"],
         birthdate=rec["birthdate"],
@@ -125,17 +129,16 @@ def student_to_dict(rec: dict) -> dict:
 
 def student_from_dict(d: dict) -> dict:
     """Десериализует словарь в валидную запись студента."""
-    if not isinstance(d, dict):
-        raise TypeError("Ожидается словарь с данными студента")
+    _validate_fields(d)
+    gpa = d["gpa"]
+    # DictReader отдаёт GPA строкой, преобразуем её перед проверкой модели.
+    if isinstance(gpa, str):
+        try:
+            gpa = float(gpa)
+        except ValueError as err:
+            raise ValueError(f"gpa должно быть числом, получено '{gpa}'") from err
 
-    validate_student(d)
-
-    return make_student(
-        fio=str(d["fio"]),
-        birthdate=str(d["birthdate"]),
-        group=str(d["group"]),
-        gpa=d["gpa"],
-    )
+    return make_student(d["fio"], d["birthdate"], d["group"], gpa)
 
 
 def update_student(rec: dict, **fields) -> dict:

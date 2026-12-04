@@ -69,7 +69,7 @@ def students_from_csv(path: str | Path) -> list[dict]:
         raise FileNotFoundError(f"Файл не найден: {target}")
 
     students: list[dict] = []
-    with target.open("r", encoding="utf-8") as f:
+    with target.open("r", newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for idx, row in enumerate(reader):
             try:

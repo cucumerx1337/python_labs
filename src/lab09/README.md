@@ -86,3 +86,41 @@ fio,birthdate,group,gpa
 Кузнецов Дмитрий Алексеевич,2005-11-03,БИВТ-26-6-2,3.75
 Попова Мария Владимировна,2006-07-14,БИВТ-26-6-1,4.5
 ```
+
+## Фактический вывод сценария
+
+Команды запускались на отдельной базе `demo.csv`.
+
+```text
+$ python3 -m src.lab09.cli_students --db demo.csv add --fio 'Иванов Иван' --birthdate 2006-04-12 --group 'БИВТ' --gpa 4.2
+Студент успешно добавлен: Иванов И. (БИВТ), 20 лет, GPA 4.20
+
+$ python3 -m src.lab09.cli_students --db demo.csv list
+Иванов И. (БИВТ), 20 лет, GPA 4.20
+
+$ python3 -m src.lab09.cli_students --db demo.csv find --q 'ИВАН'
+Найдено записей: 1
+  Иванов И. (БИВТ), 20 лет, GPA 4.20
+
+$ python3 -m src.lab09.cli_students --db demo.csv update --fio 'Иванов Иван' --gpa 0
+Запись для 'Иванов Иван' успешно обновлена.
+
+$ python3 -m src.lab09.cli_students --db demo.csv list --sort gpa
+Иванов И. (БИВТ), 20 лет, GPA 0.00
+
+$ python3 -m src.lab09.cli_students --db demo.csv remove --fio 'Иванов Иван'
+Удалено записей с ФИО 'Иванов Иван': 1
+```
+
+После удаления итоговый CSV сценария содержит только заголовок.
+
+```csv
+fio,birthdate,group,gpa
+```
+
+Проверка добавления с GPA 7 завершилась с кодом 1.
+
+```text
+$ python3 -m src.lab09.cli_students --db demo.csv add --fio 'Иванов Иван' --birthdate 2006-04-12 --group 'БИВТ' --gpa 7
+Ошибка: gpa должно быть в диапазоне от 0 до 5, получено 7.0
+```
